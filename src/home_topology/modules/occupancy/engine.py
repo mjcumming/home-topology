@@ -432,7 +432,10 @@ class OccupancyEngine:
                 direct_locks.append(LockDirective(source_id=source_id, mode=mode, scope=scope))
 
             # Backward compatibility with v3 snapshots that persisted only locked_by.
-            if not direct_locks:
+            # Newer snapshots always carry direct_locks; their locked_by also lists
+            # locks inherited from an ancestor's subtree lock, which must not be
+            # copied onto this location.
+            if "direct_locks" not in data:
                 for source_id in data.get("locked_by", []):
                     if not source_id:
                         continue

@@ -233,6 +233,41 @@ def test_restore_state_backward_compatible_locked_by() -> None:
     assert LockMode.FREEZE in restored.lock_modes
 
 
+def test_restore_does_not_copy_inherited_subtree_lock_to_children(base_time: datetime) -> None:
+    configs = [
+        LocationConfig(id="floor", default_timeout=60),
+        LocationConfig(id="kitchen", parent_id="floor", default_timeout=60),
+    ]
+    engine = OccupancyEngine(configs)
+    engine.handle_event(
+        OccupancyEvent(
+            location_id="floor",
+            event_type=EventType.LOCK,
+            source_id="party",
+            timestamp=base_time,
+            lock_mode=LockMode.BLOCK_VACANT,
+            lock_scope=LockScope.SUBTREE,
+        ),
+        base_time,
+    )
+    assert engine.state["kitchen"].is_locked
+
+    restored = OccupancyEngine(configs)
+    restored.restore_state(engine.export_state(), base_time)
+    restored.handle_event(
+        OccupancyEvent(
+            location_id="floor",
+            event_type=EventType.UNLOCK,
+            source_id="party",
+            timestamp=base_time,
+        ),
+        base_time,
+    )
+
+    assert not restored.state["floor"].is_locked
+    assert not restored.state["kitchen"].is_locked
+
+
 def test_module_vacate_area(base_time: datetime) -> None:
     mgr = LocationManager()
     mgr.create_location(id="house", name="House")
